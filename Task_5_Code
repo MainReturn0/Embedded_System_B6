@@ -1,97 +1,184 @@
+Master
+
+#include <SoftwareSerial.h>
+
+const int LINK_RX = 8;   
+const int LINK_TX = 9;   
+SoftwareSerial link(LINK_RX, LINK_TX);
+
 int rpin = 7;
 int ypin = 3;
 int gpin = 4;
-int interruptpin = 2;
-int pedred = 5;
-int pedgreen = 6;
 
-enum State {
-  RED,
-  GREEN,
-  YELLOW
-};
+enum State { RED, GREEN, YELLOW };
+State currentState = RED;
 
-volatile bool buttonpressed = false;
-State currentState;
+bool pedPending = false;
+
+void allCarOff() {
+  digitalWrite(rpin, LOW);
+  digitalWrite(ypin, LOW);
+  digitalWrite(gpin, LOW);
+}
+
+void pollUart() {
+  while (link.available()) {
+    char c = link.read();
+    if (c == 'P') pedPending = true;   
+  }
+}
+
+bool waitForDone(unsigned long timeoutMs) {
+  unsigned long start = millis();
+  while (millis() - start < timeoutMs) {
+    pollUart();
+    while (link.available()) {
+      char c = link.read();
+      if (c == 'D') return true;
+    }
+  }
+  return false;
+}
 
 void setup() {
-  attachInterrupt(interruptpin, buttonpress, RISING);
-
-  pinMode(pedred, OUTPUT);
-  pinMode(pedgreen, OUTPUT);
   pinMode(rpin, OUTPUT);
-  pinMode(gpin, OUTPUT);
   pinMode(ypin, OUTPUT);
+  pinMode(gpin, OUTPUT);
 
-  digitalWrite(pedred, HIGH);
+  allCarOff();
+  digitalWrite(rpin, HIGH);
+  currentState = RED;
 
-  int randState = random(0, 2);
-  currentState = (randState == 0) ? RED : GREEN;
-
-  if (currentState == RED) {
-    digitalWrite(rpin, HIGH);
-  } else {
-    digitalWrite(gpin, HIGH);
-  }
-
-  delay(5000);
+  link.begin(9600);
 }
 
 void loop() {
-  switch (currentState) {
-    case RED:
-      digitalWrite(rpin, LOW);
-      currentState = YELLOW;
-      digitalWrite(ypin, HIGH);
-      delay(3000);
-      digitalWrite(ypin, LOW);
+  pollUart();
 
-      digitalWrite(gpin, HIGH);
-      currentState = GREEN;
-      delay(5000);
-      break;
-    case GREEN:
+  
+  if (pedPending) {
+    if (currentState == GREEN) {
       digitalWrite(gpin, LOW);
-      currentState = YELLOW;
-
       digitalWrite(ypin, HIGH);
+      currentState = YELLOW;
       delay(3000);
       digitalWrite(ypin, LOW);
-
       digitalWrite(rpin, HIGH);
       currentState = RED;
+    }
+
+ 
+    if (currentState == YELLOW) {
+      digitalWrite(ypin, LOW);
+      digitalWrite(rpin, HIGH);
+      currentState = RED;
+    }
+
+   
+    digitalWrite(rpin, HIGH);
+    digitalWrite(gpin, LOW);
+    digitalWrite(ypin, LOW);
+
+    link.print("W\n");
+    waitForDone(12000);
+
+    pedPending = false;
+  }
+
+
+  switch (currentState) {
+    case RED:
+      digitalWrite(rpin, HIGH);
+      digitalWrite(gpin, LOW);
+      digitalWrite(ypin, LOW);
       delay(5000);
+
+      digitalWrite(rpin, LOW);
+      digitalWrite(ypin, HIGH);
+      currentState = YELLOW;
+      delay(3000);
+
+      digitalWrite(ypin, LOW);
+      digitalWrite(gpin, HIGH);
+      currentState = GREEN;
+      break;
+
+    case GREEN:
+      digitalWrite(gpin, HIGH);
+      digitalWrite(rpin, LOW);
+      digitalWrite(ypin, LOW);
+      delay(5000);
+
+      digitalWrite(gpin, LOW);
+      digitalWrite(ypin, HIGH);
+      currentState = YELLOW;
+      delay(3000);
+
+      digitalWrite(ypin, LOW);
+      digitalWrite(rpin, HIGH);
+      currentState = RED;
       break;
 
     case YELLOW:
       break;
   }
-  if (buttonpressed) {
-    buttonpressed = false;
-    handlePedestrian();
+}
+[10:16, 12/16/2025] +90 544 100 46 22: Slave
+#include <SoftwareSerial.h>
+
+const int LINK_RX = 8;   
+const int LINK_TX = 9;   
+SoftwareSerial link(LINK_RX, LINK_TX);
+
+const int buttonPin = 2;
+const int pedRed = 5;
+const int pedGreen = 6;
+
+bool requestSent = false;
+
+void pedStop() {
+  digitalWrite(pedGreen, LOW);
+  digitalWrite(pedRed, HIGH);
+}
+
+void pedWalk() {
+  digitalWrite(pedRed, LOW);
+  digitalWrite(pedGreen, HIGH);
+}
+
+void setup() {
+  pinMode(buttonPin, INPUT_PULLUP);
+  pinMode(pedRed, OUTPUT);
+  pinMode(pedGreen, OUTPUT);
+
+  pedStop();                 
+  link.begin(9600);
+}
+
+void loop() {
+  static bool last = HIGH;
+  static unsigned long lastChange = 0;
+
+  bool now = digitalRead(buttonPin);
+  if (now != last && millis() - lastChange > 30) {
+    lastChange = millis();
+    last = now;
+
+    if (now == LOW && !requestSent) { 
+      link.print("P\n");
+      requestSent = true;
+    }
+  }
+
+  while (link.available()) {
+    char c = link.read();
+    if (c == 'W') {
+      pedWalk();
+      delay(5000);      
+      pedStop();
+
+      link.print("D\n"); 
+      requestSent = false;
+    }
   }
 }
-
-void buttonpress() {
-  buttonpressed = true;
-}
-
-void handlePedestrian() {
-
-  if (currentState == GREEN) {
-    digitalWrite(gpin, LOW);
-
-    digitalWrite(ypin, HIGH);
-    delay(1000);
-    digitalWrite(ypin, LOW);
-
-    digitalWrite(rpin, HIGH);
-    currentState = RED;
-  }
-  digitalWrite(pedred, LOW);
-  digitalWrite(pedgreen, HIGH);
-  delay(5000);
-  digitalWrite(pedgreen, LOW);
-  digitalWrite(pedred, HIGH);
-}
-
