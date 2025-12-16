@@ -123,7 +123,9 @@ void loop() {
       break;
   }
 }
-[10:16, 12/16/2025] +90 544 100 46 22: Slave
+
+
+Slave
 #include <SoftwareSerial.h>
 
 const int LINK_RX = 8;   
