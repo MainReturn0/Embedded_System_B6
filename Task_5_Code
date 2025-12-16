@@ -1,0 +1,97 @@
+int rpin = 7;
+int ypin = 3;
+int gpin = 4;
+int interruptpin = 2;
+int pedred = 5;
+int pedgreen = 6;
+
+enum State {
+  RED,
+  GREEN,
+  YELLOW
+};
+
+volatile bool buttonpressed = false;
+State currentState;
+
+void setup() {
+  attachInterrupt(interruptpin, buttonpress, RISING);
+
+  pinMode(pedred, OUTPUT);
+  pinMode(pedgreen, OUTPUT);
+  pinMode(rpin, OUTPUT);
+  pinMode(gpin, OUTPUT);
+  pinMode(ypin, OUTPUT);
+
+  digitalWrite(pedred, HIGH);
+
+  int randState = random(0, 2);
+  currentState = (randState == 0) ? RED : GREEN;
+
+  if (currentState == RED) {
+    digitalWrite(rpin, HIGH);
+  } else {
+    digitalWrite(gpin, HIGH);
+  }
+
+  delay(5000);
+}
+
+void loop() {
+  switch (currentState) {
+    case RED:
+      digitalWrite(rpin, LOW);
+      currentState = YELLOW;
+      digitalWrite(ypin, HIGH);
+      delay(3000);
+      digitalWrite(ypin, LOW);
+
+      digitalWrite(gpin, HIGH);
+      currentState = GREEN;
+      delay(5000);
+      break;
+    case GREEN:
+      digitalWrite(gpin, LOW);
+      currentState = YELLOW;
+
+      digitalWrite(ypin, HIGH);
+      delay(3000);
+      digitalWrite(ypin, LOW);
+
+      digitalWrite(rpin, HIGH);
+      currentState = RED;
+      delay(5000);
+      break;
+
+    case YELLOW:
+      break;
+  }
+  if (buttonpressed) {
+    buttonpressed = false;
+    handlePedestrian();
+  }
+}
+
+void buttonpress() {
+  buttonpressed = true;
+}
+
+void handlePedestrian() {
+
+  if (currentState == GREEN) {
+    digitalWrite(gpin, LOW);
+
+    digitalWrite(ypin, HIGH);
+    delay(1000);
+    digitalWrite(ypin, LOW);
+
+    digitalWrite(rpin, HIGH);
+    currentState = RED;
+  }
+  digitalWrite(pedred, LOW);
+  digitalWrite(pedgreen, HIGH);
+  delay(5000);
+  digitalWrite(pedgreen, LOW);
+  digitalWrite(pedred, HIGH);
+}
+
