@@ -1,0 +1,99 @@
+
+const int irPin = 2;
+
+const int trigPin = 9;
+const int echoPin = 10;
+
+const int vehicleRed = 8;
+const int vehicleYellow = 3;
+const int vehicleGreen = 4;
+
+const int pedRed = 5;
+const int pedGreen = 6;
+
+const int SAFETY_DISTANCE = 50; // cm
+
+void setup() {
+  pinMode(irPin, INPUT);
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+
+  pinMode(vehicleRed, OUTPUT);
+  pinMode(vehicleYellow, OUTPUT);
+  pinMode(vehicleGreen, OUTPUT);
+  pinMode(pedRed, OUTPUT);
+  pinMode(pedGreen, OUTPUT);
+
+  Serial.begin(9600);
+
+
+  digitalWrite(vehicleGreen, HIGH);
+  digitalWrite(vehicleRed, LOW);
+  digitalWrite(vehicleYellow, LOW);
+
+  digitalWrite(pedRed, HIGH);
+  digitalWrite(pedGreen, LOW);
+}
+
+
+float getDistance() {
+  long duration;
+  float distance;
+
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+
+  duration = pulseIn(echoPin, HIGH);
+  distance = duration * 0.034 / 2;
+
+  return distance;
+}
+
+
+void loop() {
+  int pedestrianRequest = digitalRead(irPin);
+  float distance = getDistance();
+
+  Serial.print("IR: ");
+  Serial.print(pedestrianRequest);
+  Serial.print(" | Distance: ");
+  Serial.print(distance);
+  Serial.println(" cm");
+
+  if (pedestrianRequest == HIGH) {
+
+    
+    if (distance > SAFETY_DISTANCE) {
+
+
+      digitalWrite(vehicleGreen, LOW);
+      digitalWrite(pedRed, HIGH);
+
+      for (int i = 0; i < 6; i++) { 
+        digitalWrite(vehicleYellow, HIGH);
+        delay(250);
+        digitalWrite(vehicleYellow, LOW);
+        delay(250);
+      }
+
+
+      digitalWrite(vehicleRed, HIGH);
+      digitalWrite(pedRed, LOW);
+      digitalWrite(pedGreen, HIGH);
+
+      delay(5000); 
+
+
+      digitalWrite(vehicleRed, LOW);
+      digitalWrite(vehicleGreen, HIGH);
+
+      digitalWrite(pedGreen, LOW);
+      digitalWrite(pedRed, HIGH);
+    }
+  }
+
+  delay(300);
+}
